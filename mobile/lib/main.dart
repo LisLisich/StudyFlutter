@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
@@ -31,9 +32,18 @@ Future<void> main() async {
       } else {
         try {
           await Firebase.initializeApp();
-        } on FirebaseException catch (error) {
+        } on Exception catch (error) {
+          final missingNativeOptions = switch (error) {
+            FirebaseException(:final code) => code == 'not-initialized',
+            PlatformException(:final message) =>
+              message?.contains(
+                    'Failed to load FirebaseOptions from resource',
+                  ) ??
+                  false,
+            _ => false,
+          };
           if (defaultTargetPlatform != TargetPlatform.android ||
-              error.code != 'not-initialized') {
+              !missingNativeOptions) {
             rethrow;
           }
           await Firebase.initializeApp(options: firebaseAndroidDemoOptions);
@@ -41,7 +51,7 @@ Future<void> main() async {
         }
       }
       firebaseReady = true;
-    } on FirebaseException catch (error) {
+    } on Exception catch (error) {
       debugPrint('Firebase initialization: $error');
     }
   }
