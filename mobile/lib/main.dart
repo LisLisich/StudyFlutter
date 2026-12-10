@@ -27,12 +27,19 @@ Future<void> main() async {
   }
   const testEvent = bool.fromEnvironment('GLITCHTIP_TEST_EVENT');
   await SentryFlutter.init(
-    (options) => options
-      ..dsn = dsn
-      ..environment = testEvent ? 'integration-test' : 'production'
-      ..tracesSampleRate = 0.01
-      ..enableAutoSessionTracking = false
-      ..sendDefaultPii = false,
+    (options) {
+      options
+        ..dsn = dsn
+        ..environment = testEvent ? 'integration-test' : 'production'
+        ..tracesSampleRate = 0.01
+        ..enableAutoSessionTracking = false
+        ..sendDefaultPii = false;
+      if (kIsWeb) {
+        // Use the Dart HTTP transport for browser events.
+        options.autoInitializeNativeSdk = false;
+        options.transport = SentryOptions().transport;
+      }
+    },
     appRunner: () async {
       await _startApp();
       if (testEvent) {
