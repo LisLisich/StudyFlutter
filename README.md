@@ -83,3 +83,17 @@ flutter run --dart-define=SUPABASE_URL=https://PROJECT.supabase.co --dart-define
 ## Проверено локально
 
 В двух вкладках проверены все четыре варианта с учебными данными: вход, добавление, ручное обновление, доставка обновления во вторую вкладку и выход. Вход в облачные аккаунты, развёртывание на GitHub Pages и сборка Flutter требуют окружения и настроек владельца. Облачная интеграция с XupaStack не проверялась.
+
+## GlitchTip и настройка Firebase в Actions
+
+GitHub Actions передаёт `SENTRY_DSN` во Flutter Web и Android через `--dart-define`. Добавьте DSN проекта GlitchTip в секрет Actions с таким же именем. При пустом DSN приложение запускается с выключенным мониторингом.
+
+Чтобы отправить одно тестовое событие при локальном запуске, выполните из папки `mobile`:
+
+```bash
+flutter run -d chrome --dart-define="SENTRY_DSN=$SENTRY_DSN" --dart-define=GLITCHTIP_TEST_EVENT=true
+```
+
+Событие `StudyFlutter GlitchTip smoke test` появится в Issues с окружением `integration-test`. Flutter выводит идентификатор события в консоль. Обычная сборка запускается без тестового события. [Инструкция GlitchTip для Flutter](https://glitchtip.com/sdkdocs/dart-flutter/).
+
+Для Android workflow может запустить `flutterfire configure --yes` с уже зарегистрированным приложением Firebase, если в Actions задан `FIREBASE_SERVICE_ACCOUNT`. Авторизация идёт через временный файл учётных данных. При наличии только `FIREBASE_ANDROID_CONFIG` workflow использует готовый `google-services.json`. Если оба секрета пусты, Android использует публичные параметры из `cloud_config.dart`. Веб-сборка берёт настройки Firebase из того же файла.

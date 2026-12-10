@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import 'add_student_page.dart';
@@ -19,6 +20,33 @@ import 'cloud_config.dart';
 import 'http_example_page.dart';
 
 Future<void> main() async {
+  const dsn = String.fromEnvironment('SENTRY_DSN');
+  if (dsn.isEmpty) {
+    await _startApp();
+    return;
+  }
+  const testEvent = bool.fromEnvironment('GLITCHTIP_TEST_EVENT');
+  await SentryFlutter.init(
+    (options) => options
+      ..dsn = dsn
+      ..environment = testEvent ? 'integration-test' : 'production'
+      ..tracesSampleRate = 0.01
+      ..enableAutoSessionTracking = false
+      ..sendDefaultPii = false,
+    appRunner: () async {
+      await _startApp();
+      if (testEvent) {
+        final eventId = await Sentry.captureException(
+          StateError('StudyFlutter GlitchTip smoke test'),
+          stackTrace: StackTrace.current,
+        );
+        debugPrint('GlitchTip test event: $eventId');
+      }
+    },
+  );
+}
+
+Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty) {
     await sb.Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
@@ -51,8 +79,14 @@ Future<void> main() async {
         }
       }
       firebaseReady = true;
-    } on Exception catch (error) {
+    } on Exception catch (error, stackTrace) {
       debugPrint('Firebase initialization: $error');
+      unawaited(
+        Sentry.captureException(
+          StateError('Firebase initialization failed (${error.runtimeType})'),
+          stackTrace: stackTrace,
+        ),
+      );
     }
   }
   runApp(

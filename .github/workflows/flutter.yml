@@ -26,7 +26,12 @@ jobs:
         working-directory: mobile
       - name: Build Flutter Web
         working-directory: mobile
-        run: flutter build web --no-pub --no-web-resources-cdn --base-href "/${GITHUB_REPOSITORY#*/}/flutter/"
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          flutter build web --no-pub --no-web-resources-cdn \
+            --base-href "/${GITHUB_REPOSITORY#*/}/flutter/" \
+            --dart-define="SENTRY_DSN=$SENTRY_DSN"
       - name: Package the existing demo and Flutter Web
         if: github.ref == 'refs/heads/main'
         run: |
@@ -51,16 +56,35 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
       - name: Configure Firebase Android
+        if: github.ref == 'refs/heads/main'
+        working-directory: mobile
         env:
           FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          if [ -n "$FIREBASE_ANDROID_CONFIG" ]; then
-            printf '%s' "$FIREBASE_ANDROID_CONFIG" > mobile/android/app/google-services.json
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            credentials="$(mktemp "$RUNNER_TEMP/firebase.XXXXXX")"
+            trap 'rm -f -- "$credentials"' EXIT
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$credentials"
+            unset FIREBASE_SERVICE_ACCOUNT
+            npm install --prefix "$RUNNER_TEMP/firebase-cli" firebase-tools@15.39.0
+            export PATH="$RUNNER_TEMP/firebase-cli/node_modules/.bin:$PATH"
+            dart pub global activate flutterfire_cli 1.5.0
+            GOOGLE_APPLICATION_CREDENTIALS="$credentials" \
+              dart pub global run flutterfire_cli:flutterfire configure --yes \
+                --project=studyflutter-6a402 --platforms=android \
+                --android-package-name=org.studentlab.students_lab \
+                --out=lib/firebase_options.ci.dart
+          elif [ -n "$FIREBASE_ANDROID_CONFIG" ]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG" > android/app/google-services.json
           fi
       - run: flutter pub get --enforce-lockfile
         working-directory: mobile
-      - run: flutter build apk --debug --no-pub
+      - name: Build Android APK
         working-directory: mobile
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: flutter build apk --debug --no-pub --dart-define="SENTRY_DSN=$SENTRY_DSN"
       - uses: actions/upload-artifact@v4
         with:
           name: students-android

@@ -16,6 +16,7 @@ dependencies:
   flutter_web_auth_2: ^5.0.0
   crypto: ^3.0.6
   http: ^1.4.0
+  sentry_flutter: ^9.30.2
 flutter:
   uses-material-design: true
 dev_dependencies:
